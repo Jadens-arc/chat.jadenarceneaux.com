@@ -5,6 +5,7 @@ import cors from 'cors';
 import { Sequelize } from 'sequelize';
 import authRoutes from './routes/auth.js';
 import channelRoutes from './routes/channels.js';
+import userRoutes from './routes/users.js';
 import socketHandlers from './socketHandler.js';
 
 
@@ -26,6 +27,7 @@ app.use(express.json());
 
 app.use('/api/auth', authRoutes);
 app.use('/api/channels', channelRoutes);
+app.use('/api/users', userRoutes);
 
 app.get('/api/', (req, res) => {
   res.send('Welcome to the chat server!');

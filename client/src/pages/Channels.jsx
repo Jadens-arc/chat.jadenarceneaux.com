@@ -15,16 +15,27 @@ function Channels() {
 
   const handleNewChannel = () => {
     setCurrentChannel({newChannel: true, createChannel: (channelName, recipients) => {
-      api.post('/channels', { channelName, recipients })
-        .then(response => {
-          setChannels(prevChannels => [...prevChannels, response.data.channel]);
-          setCurrentChannel({});
-          addAlert("success", "Channel created successfully");
-        })
-        .catch(error => {
-          console.log(error);
-          addAlert("danger", "Error creating channel: " + error.response.data.message);
-        });
+      recipients.forEach(recipient => {
+        api.get(`/users/${recipient.id}`)
+          .then(response => {
+            console.log("Fetched key:", response.data.publicKey);
+          })
+          .catch(error => {
+            console.log(error);
+            addAlert("danger", "Error fetching user: " + error.response.data.message);
+          });
+      });
+      
+    //   api.post('/channels', { channelName, recipients })
+    //     .then(response => {
+    //       setChannels(prevChannels => [...prevChannels, response.data.channel]);
+    //       setCurrentChannel({});
+    //       addAlert("success", "Channel created successfully");
+    //     })
+    //     .catch(error => {
+    //       console.log(error);
+    //       addAlert("danger", "Error creating channel: " + error.response.data.message);
+    //     });
     }});
   }
 
