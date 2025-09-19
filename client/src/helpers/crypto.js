@@ -1,13 +1,15 @@
 const subtle = window.crypto.subtle;
 
-export const generateECDHKeyPair = async () => {
+export const generateRSAKeyPair = async () => {
   return await crypto.subtle.generateKey(
     {
-      name: "ECDH",
-      namedCurve: "P-256",
+      name: "RSA-OAEP",
+      modulusLength: 2048,
+      publicExponent: new Uint8Array([1, 0, 1]), // 65537
+      hash: "SHA-256",
     },
     true,
-    ["deriveKey"]
+    ["encrypt", "decrypt"]
   );
 };
 
@@ -51,4 +53,39 @@ export const encryptPrivateKey = async (privateKey, aesKey) => {
   return { encryptedPrivateKey: encrypted, iv };
 };
 
+export const decryptPrivateKey = async (encryptedPrivateKey, aesKey, iv) => {
+  const decrypted = await crypto.subtle.decrypt(
+    {
+      name: "AES-GCM",
+      iv,
+    },
+    aesKey,
+    encryptedPrivateKey
+  );
 
+  return await crypto.subtle.importKey(
+    "pkcs8",
+    decrypted,
+    {
+      name: "RSA-OAEP",
+      hash: "SHA-256",
+    },
+    true,
+    ["decrypt"]
+  );
+};
+
+export const bufferToBase64 = (buffer) => {
+  return btoa(
+    new Uint8Array(buffer).reduce((data, byte) => data + String.fromCharCode(byte), '')
+  );
+};
+
+export const base64ToBuffer = (base64) => {
+  const binaryString = atob(base64);
+  const bytes = new Uint8Array(binaryString.length);
+  for (let i = 0; i < binaryString.length; i++) {
+    bytes[i] = binaryString.charCodeAt(i);
+  }
+  return bytes;
+};

@@ -43,14 +43,12 @@ router.post('/', async (req, res) => {
       ownerId: user.id,
     });
 
-    newChannel.addUser(user);
-
     for (const recipient of recipients) {
-      let user = await User.findOne({ where: { username: recipient } });
-      if (!user) {
-        return res.status(404).json({ message: `User ${recipient} not found` });
+      const userToAdd = await User.findByPk(recipient.id);
+      if (!userToAdd) {
+        return res.status(400).json({ message: `Recipient with id ${recipient.id} not found.` });
       }
-      newChannel.addUser(user);
+      await newChannel.addUser(userToAdd, { through: { encryptedKey: recipient.encryptedKey } });
     }
     await newChannel.save();
     return res.status(201).json({ channel: newChannel });
@@ -73,27 +71,23 @@ router.get('/:id', async (req, res) => {
         {
           model: User,
           as: 'users',
-          attributes: ['id', 'username']
-        },
-        {
-          model: User,
-          as: 'users', 
-          attributes: [],
-          through: {
-            attributes: []
-          },
-          where: {
-            id: user.id
-          },
-          required: true 
+          attributes: ['id', 'username'],
+          through: { }
         },
       ]
     });
+    const userChannel = await UserChannel.findOne({
+      where: {
+        UserId: user.id,
+        ChannelId: channelId
+      }
+    });
+    console.log(userChannel);
     if (!channel) {
       return res.status(404).json({ message: 'Channel not found' });
     }
     const recipients = channel.users.reduce((acc, user) => {
-      acc[user.id] = user.username;
+      acc[user.id] = { username: user.username };
       return acc;
     }, {});
     return res.json({
@@ -102,7 +96,8 @@ router.get('/:id', async (req, res) => {
         name: channel.name,
         createdAt: channel.createdAt,
         updatedAt: channel.updatedAt,
-        recipients: recipients
+        recipients: recipients,
+        encryptedKey: userChannel.encryptedKey,
       }
     });
   } catch (error) {

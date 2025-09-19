@@ -43,7 +43,6 @@ function ChannelNew({ currentChannel }) {
         <button
           onClick={(e) => {
             e.preventDefault();
-            console.log("Creating channel with name:", channelName, "and recipients:", recipients);
             currentChannel.createChannel(channelName, recipients);
             setRecipients([]);
           }}

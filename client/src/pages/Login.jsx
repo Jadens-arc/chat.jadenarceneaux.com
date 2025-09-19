@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useAuth } from "@/components/AuthProvider"; 
 import api from '@/lib/api';
 import { useAlert } from "@/components/alerts/AlertProvider";
+import { deriveAESKey, decryptPrivateKey, base64ToBuffer, bufferToBase64 } from "@/helpers/crypto";
 
 function Login() {
   let [formData, setFormData] = useState({});
@@ -13,14 +14,28 @@ function Login() {
   const handleSubmit = async (event) => {
     event.preventDefault();
     api.post("/auth/login", formData)
-      .then(response => {
+      .then(async response => {
         let data = response.data;
+
+        const { encryptedPrivateKey, salt, iv } = data;
+        const password = formData.password;
+
+        const saltBuffer = base64ToBuffer(salt);
+        const ivBuffer = base64ToBuffer(iv);
+        const encryptedPrivateKeyBuffer = base64ToBuffer(encryptedPrivateKey);
+
+        const aesKey = await deriveAESKey(password, saltBuffer);
+        const privateKey = await decryptPrivateKey(encryptedPrivateKeyBuffer, aesKey, ivBuffer);
+
+        const pkcs8 = await window.crypto.subtle.exportKey("pkcs8", privateKey);
+        sessionStorage.setItem('privateKey', btoa(String.fromCharCode(...new Uint8Array(pkcs8))));
+        
         setToken(data.token);
         setRedirect(true);
         addAlert("success", "Logged In!");
       })
       .catch(error => {
-        addAlert("danger", "Login failed: " + error.response.data.message);
+        addAlert("danger", "Login failed: " + error);
       })
   };
 

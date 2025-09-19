@@ -3,28 +3,10 @@ import api from '@/lib/api';
 import ChannelViewMessageInput from "./ChannelViewMessageInput";
 import ChannelViewMessageList from "./ChannelViewMessageList";
 import { socket } from '@/lib/socket';
+import { importKey } from "@/helpers/crypto";
 const subtle = window.crypto.subtle;
 const encoder = new TextEncoder();
 
-async function encryptMessage(message) {
-  return new Promise((resolve, reject) => {
-    window.crypto.subtle.generateKey(
-      { name: "AES-GCM", length: 256 },
-      true,
-      ["encrypt", "decrypt"]
-    ).then(key => {
-      const iv = window.crypto.getRandomValues(new Uint8Array(12));
-      window.crypto.subtle.encrypt(
-        { name: "AES-GCM", iv },
-        key,
-        encoder.encode(message)
-      ).then(ciphertext => {
-        const buffer = new Uint8Array(ciphertext);
-        resolve(btoa(String.fromCharCode(...buffer)));
-      });
-    });
-  });
-}
 
 function ChannelView({ currentChannel }) {
   let [channelDetails, setChannelDetails] = useState({});
@@ -37,14 +19,34 @@ function ChannelView({ currentChannel }) {
       api.get(`/channels/${currentChannel.id}`)
         .then(response => {
           console.log("Fetched channel details:", response.data);
+
+          // After fetching channel details, we get the encrypted channel key.
+          const { encryptedKey } = response.data.channel;
+
+          // In a real implementation, you would now use the user's private key
+          // to decrypt this channel key. The private key should be securely
+          // stored after login.
+          // const channelKey = await decryptChannelKey(encryptedKey);
+
           setChannelDetails(response.data.channel);
           api.get(`/channels/${currentChannel.id}/messages`)
             .then(response => {
               console.log("Fetched messages details:", response.data);
-              setMessages(response.data.messages);
+
+              // Once you have the decrypted channel key, you can decrypt messages.
+              const decryptedMessages = response.data.messages.map(message => {
+                // Placeholder for decryption logic.
+                // const decryptedContent = await decryptMessage(message.content, channelKey);
+                return {
+                  ...message,
+                  // content: decryptedContent,
+                };
+              });
+
+              setMessages(response.data.messages); // Using original messages for now
             })
             .catch(error => {
-              console.error("Error fetching channel details:", error);
+              console.error("Error fetching channel messages:", error);
             });
         })
         .catch(error => {

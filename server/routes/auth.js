@@ -25,13 +25,27 @@ router.post('/login', async (req, res) => {
         return res.status(401).json({ message: 'Invalid credentials' });
       }
 
-      const token = await new SignJWT(user.getSafeAttributes())
+      const token = await new SignJWT({
+        id: user.id,
+        username: user.username,
+        email: user.email,
+        publicKey: user.publicKey,
+        encryptedPrivateKey: user.privateKey,
+        iv: user.iv,
+        salt: user.salt,
+      })
         .setProtectedHeader({ alg: 'HS256' })
         .setIssuedAt()
         .setExpirationTime('1h')
         .sign(secret);
 
-      res.status(200).json({ token });
+      res.status(200).json({
+        token,
+        user: user.getSafeAttributes(),
+        encryptedPrivateKey: user.privateKey,
+        salt: user.salt,
+        iv: user.iv
+      });
     });
 });
 

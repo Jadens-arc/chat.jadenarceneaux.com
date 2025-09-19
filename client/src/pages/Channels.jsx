@@ -14,28 +14,52 @@ function Channels() {
   const { isAuthenticated, user } = useAuth();
 
   const handleNewChannel = () => {
-    setCurrentChannel({newChannel: true, createChannel: (channelName, recipients) => {
-      recipients.forEach(recipient => {
-        api.get(`/users/${recipient.id}`)
-          .then(response => {
-            console.log("Fetched key:", response.data.publicKey);
-          })
-          .catch(error => {
-            console.log(error);
-            addAlert("danger", "Error fetching user: " + error.response.data.message);
-          });
-      });
+    setCurrentChannel({newChannel: true, createChannel: async (channelName, recipients) => {
+      const key = await window.crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, true, ["encrypt", "decrypt"]);
+      console.log("Generated key:", key);
       
-    //   api.post('/channels', { channelName, recipients })
-    //     .then(response => {
-    //       setChannels(prevChannels => [...prevChannels, response.data.channel]);
-    //       setCurrentChannel({});
-    //       addAlert("success", "Channel created successfully");
-    //     })
-    //     .catch(error => {
-    //       console.log(error);
-    //       addAlert("danger", "Error creating channel: " + error.response.data.message);
-    //     });
+      const newRecipients = await Promise.all(recipients.map(async (recipient) => {
+        try {
+          if (!recipient) return null;
+          if (recipient.length < 1) return null;
+          recipient = recipient[0];
+          const publicKeyB64 = recipient.publicKey.replace(/-----(BEGIN|END) PUBLIC KEY-----/g, '').replace(/\s/g, '');
+          const publicKeyBuffer = Uint8Array.from(atob(publicKeyB64), c => c.charCodeAt(0));
+          const importedPublicKey = await window.crypto.subtle.importKey(
+            'spki',
+            publicKeyBuffer,
+            { name: 'RSA-OAEP', hash: 'SHA-256' },
+            true,
+            ['encrypt']
+          );
+          const exportedKey = await window.crypto.subtle.exportKey('raw', key);
+          const encryptedKey = await window.crypto.subtle.encrypt(
+            { name: 'RSA-OAEP' },
+            importedPublicKey,
+            exportedKey
+          );
+          const encryptedKeyBase64 = btoa(String.fromCharCode(...new Uint8Array(encryptedKey)));
+          return { id: recipient.id, encryptedKey: encryptedKeyBase64 };
+        } catch (error) {
+          console.error(`Failed to process key for ${recipient.username}:`, error);
+          addAlert('danger', `Could not add ${recipient.username} to the channel.`);
+          return null;
+        }
+      }));
+
+      const finalRecipients = newRecipients.filter(r => r !== null);
+      console.log(finalRecipients);
+      
+      api.post('/channels', { channelName, recipients: finalRecipients })
+        .then(response => {
+          setChannels(prevChannels => [...prevChannels, response.data.channel]);
+          setCurrentChannel({});
+          addAlert("success", "Channel created successfully");
+        })
+        .catch(error => {
+          console.log(error);
+          addAlert("danger", "Error creating channel: " + error.response.data.message);
+        });
     }});
   }
 

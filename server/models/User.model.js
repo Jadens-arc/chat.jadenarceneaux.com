@@ -18,12 +18,12 @@ let User = sequelize.define('User', {
     unique: true,
   },
   publicKey: {
-    type: DataTypes.STRING,
+    type: DataTypes.TEXT,
     allowNull: false,
     unique: true,
   },
   privateKey: {
-    type: DataTypes.STRING,
+    type: DataTypes.TEXT,
     allowNull: false,
     unique: true,
   },
